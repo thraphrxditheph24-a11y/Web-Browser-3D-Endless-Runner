@@ -1,0 +1,1065 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Fox Dash - 3D Endless Runner</title>
+    <!-- ฟอนต์การ์ตูนน่ารักรองรับทั้งไทยและอังกฤษ -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Mitr:wght@400;500;600&display=swap" rel="stylesheet">
+    <!-- Three.js CDN -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #87CEEB;
+            font-family: 'Fredoka', 'Mitr', sans-serif;
+            touch-action: none; /* ป้องกันการเลื่อนหน้าจอเมื่อปัด */
+        }
+
+        #game-canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        /* UI Overlays */
+        .ui-layer {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: 16px;
+            z-index: 10;
+        }
+
+        /* HUD ระหว่างเล่น */
+        #hud {
+            display: none;
+            width: 100%;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 12px;
+        }
+
+        .hud-badge {
+            background: rgba(255, 255, 255, 0.92);
+            border: 4px solid #ffffff;
+            box-shadow: 0 6px 0 rgba(0, 0, 0, 0.15), 0 10px 20px rgba(0,0,0,0.1);
+            border-radius: 999px;
+            padding: 8px 20px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 1.4rem;
+            font-weight: 700;
+            color: #4A3525;
+            min-width: 120px;
+        }
+
+        .hud-icon {
+            font-size: 1.5rem;
+            line-height: 1;
+        }
+
+        .hud-value {
+            font-variant-numeric: tabular-nums;
+        }
+
+        #coin-badge {
+            color: #D97706;
+            border-color: #FDE68A;
+        }
+
+        #dist-badge {
+            color: #0284C7;
+            border-color: #BAE6FD;
+        }
+
+        /* หน้าจอเมนู & Game Over */
+        .modal-screen {
+            position: fixed;
+            inset: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            z-index: 20;
+            pointer-events: auto;
+            transition: opacity 0.25s ease;
+        }
+
+        .menu-card {
+            background: rgba(255, 255, 255, 0.9);
+            backdrop-filter: blur(8px);
+            border: 6px solid #fff;
+            border-radius: 36px;
+            padding: 32px 36px;
+            text-align: center;
+            box-shadow: 0 14px 0 rgba(0,0,0,0.12), 0 24px 48px rgba(0,0,0,0.18);
+            max-width: 420px;
+            width: 100%;
+            animation: popIn 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+
+        @keyframes popIn {
+            0% { transform: scale(0.8); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+
+        .game-title {
+            font-size: clamp(2.4rem, 7vw, 3.4rem);
+            font-weight: 700;
+            color: #FF6B2B;
+            margin: 0 0 6px 0;
+            text-shadow: 0 4px 0 #FFE4D6, 0 6px 12px rgba(255,107,43,0.25);
+            letter-spacing: 1px;
+        }
+
+        .game-subtitle {
+            font-size: 1.1rem;
+            color: #5C6B73;
+            margin: 0 0 24px 0;
+            font-weight: 500;
+        }
+
+        .btn-play {
+            background: linear-gradient(180deg, #FF9E44 0%, #FF6B2B 100%);
+            color: white;
+            border: 4px solid #FFF;
+            border-radius: 999px;
+            padding: 16px 48px;
+            font-size: 1.6rem;
+            font-weight: 700;
+            font-family: inherit;
+            cursor: pointer;
+            box-shadow: 0 8px 0 #C2410C, 0 14px 24px rgba(255,107,43,0.4);
+            transition: transform 0.1s ease, box-shadow 0.1s ease;
+            outline: none;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+        }
+
+        .btn-play:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 0 #C2410C, 0 18px 28px rgba(255,107,43,0.45);
+        }
+
+        .btn-play:active {
+            transform: translateY(6px);
+            box-shadow: 0 2px 0 #C2410C, 0 6px 12px rgba(255,107,43,0.3);
+        }
+
+        .controls-hint {
+            margin-top: 22px;
+            display: flex;
+            justify-content: center;
+            gap: 12px;
+            flex-wrap: wrap;
+            font-size: 0.9rem;
+            color: #64748B;
+        }
+
+        .key-pill {
+            background: #F1F5F9;
+            border: 2px solid #CBD5E1;
+            border-radius: 10px;
+            padding: 4px 10px;
+            font-weight: 600;
+            color: #334155;
+            box-shadow: 0 2px 0 #CBD5E1;
+        }
+
+        /* Game Over Stats */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+            margin: 20px 0 26px 0;
+        }
+
+        .stat-box {
+            background: #F8FAFC;
+            border: 3px solid #E2E8F0;
+            border-radius: 20px;
+            padding: 12px;
+        }
+
+        .stat-box.full {
+            grid-column: span 2;
+            background: #FFFBEB;
+            border-color: #FDE68A;
+        }
+
+        .stat-label {
+            font-size: 0.85rem;
+            color: #64748B;
+            font-weight: 600;
+            margin-bottom: 4px;
+        }
+
+        .stat-val {
+            font-size: 1.6rem;
+            font-weight: 700;
+            color: #1E293B;
+        }
+
+        .stat-box.full .stat-val {
+            color: #D97706;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        /* ปุ่ม Mute เสียง */
+        #sound-btn {
+            pointer-events: auto;
+            position: fixed;
+            bottom: 16px;
+            right: 16px;
+            width: 48px;
+            height: 48px;
+            border-radius: 50%;
+            border: 3px solid #fff;
+            background: rgba(255,255,255,0.85);
+            font-size: 1.3rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.15);
+            z-index: 30;
+        }
+
+        @media (max-width: 480px) {
+            .hud-badge {
+                padding: 6px 14px;
+                font-size: 1.15rem;
+                min-width: 100px;
+            }
+            .menu-card {
+                padding: 24px 20px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <canvas id="game-canvas"></canvas>
+
+    <!-- HUD ระหว่างเล่น -->
+    <div class="ui-layer">
+        <div id="hud">
+            <div class="hud-badge" id="coin-badge">
+                <span class="hud-icon">🪙</span>
+                <span class="hud-value" id="coin-count">0</span>
+            </div>
+            <div class="hud-badge" id="dist-badge">
+                <span class="hud-icon">🏃</span>
+                <span class="hud-value"><span id="dist-count">0</span>m</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- ปุ่มเปิด/ปิดเสียง -->
+    <button id="sound-btn" title="Toggle Sound" aria-label="Toggle Sound">🔊</button>
+
+    <!-- หน้าจอเมนูเริ่มต้น -->
+    <div id="start-screen" class="modal-screen">
+        <div class="menu-card">
+            <h1 class="game-title">🦊 Fox Dash</h1>
+            <p class="game-subtitle">วิ่งผจญภัย เก็บเหรียญ หลบหนาม!</p>
+            <button id="play-btn" class="btn-play">▶ Play</button>
+            <div class="controls-hint">
+                <span><span class="key-pill">← →</span> หรือปัดซ้าย-ขวา</span>
+                <span><span class="key-pill">Space / ↑</span> หรือปัดขึ้น</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- หน้าจอ Game Over -->
+    <div id="gameover-screen" class="modal-screen hidden">
+        <div class="menu-card">
+            <h2 class="game-title" style="color: #EF4444; text-shadow: 0 4px 0 #FEE2E2;">Game Over!</h2>
+            <p class="game-subtitle" id="gameover-msg">ชนแท่นหนามเข้าแล้ว ลองใหม่อีกครั้งนะ!</p>
+            
+            <div class="stats-grid">
+                <div class="stat-box">
+                    <div class="stat-label">🪙 เหรียญ</div>
+                    <div class="stat-val" id="final-coins">0</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-label">📏 ระยะทาง</div>
+                    <div class="stat-val"><span id="final-dist">0</span>m</div>
+                </div>
+                <div class="stat-box full">
+                    <div class="stat-label">🏆 ระยะทางสูงสุด (Best)</div>
+                    <div class="stat-val"><span id="best-dist">0</span>m</div>
+                </div>
+            </div>
+
+            <button id="retry-btn" class="btn-play">🔄 Play Again</button>
+        </div>
+    </div>
+
+    <script>
+        // --- 1. ระบบเสียง (Web Audio API แบบไม่ต้องใช้ไฟล์ภายนอก) ---
+        let audioCtx = null;
+        let soundEnabled = true;
+
+        function initAudio() {
+            if (!audioCtx) {
+                const AudioContext = window.AudioContext || window.webkitAudioContext;
+                if (AudioContext) audioCtx = new AudioContext();
+            }
+            if (audioCtx && audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+        }
+
+        function playTone(freq, type, duration, vol = 0.15, slideFreq = null) {
+            if (!soundEnabled || !audioCtx) return;
+            try {
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+                if (slideFreq) {
+                    osc.frequency.exponentialRampToValueAtTime(slideFreq, audioCtx.currentTime + duration);
+                }
+                gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + duration);
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start();
+                osc.stop(audioCtx.currentTime + duration);
+            } catch (e) {}
+        }
+
+        function sfxJump() { playTone(260, 'sine', 0.18, 0.14, 580); }
+        function sfxLane() { playTone(200, 'triangle', 0.08, 0.08, 280); }
+        function sfxCoin() {
+            playTone(880, 'sine', 0.08, 0.12);
+            setTimeout(() => playTone(1320, 'sine', 0.14, 0.12), 55);
+        }
+        function sfxCrash() {
+            playTone(180, 'sawtooth', 0.28, 0.18, 55);
+            playTone(120, 'square', 0.22, 0.12, 40);
+        }
+
+        document.getElementById('sound-btn').addEventListener('click', (e) => {
+            soundEnabled = !soundEnabled;
+            e.target.textContent = soundEnabled ? '🔊' : '🔇';
+        });
+
+        // --- 2. ตัวแปรหลักของเกม ---
+        const GAME_STATE = { MENU: 'MENU', PLAYING: 'PLAYING', GAMEOVER: 'GAMEOVER' };
+        let state = GAME_STATE.MENU;
+
+        const LANE_WIDTH = 2.6;
+        const LANES = [-LANE_WIDTH, 0, LANE_WIDTH];
+        const TRACK_WIDTH = LANE_WIDTH * 3 + 1.2;
+        const SEGMENT_LENGTH = 4.0;
+        const VISIBLE_SEGMENTS = 28; // จำนวนบล็อกพื้นทางวิ่งที่แสดงพร้อมกัน (Recycling)
+
+        let speed = 18;
+        const BASE_SPEED = 18;
+        const MAX_SPEED = 42;
+        let distance = 0;
+        let coins = 0;
+        let bestDist = parseInt(localStorage.getItem('foxDashBestDist') || '0', 10);
+
+        let currentLane = 1; // 0: ซ้าย, 1: กลาง, 2: ขวา
+        let targetX = 0;
+        let playerY = 0;
+        let velocityY = 0;
+        const GRAVITY = -48;
+        const JUMP_FORCE = 16.5;
+        let isGrounded = true;
+        let runAnimTime = 0;
+
+        // UI Elements
+        const hudEl = document.getElementById('hud');
+        const coinCountEl = document.getElementById('coin-count');
+        const distCountEl = document.getElementById('dist-count');
+        const startScreenEl = document.getElementById('start-screen');
+        const gameOverScreenEl = document.getElementById('gameover-screen');
+        const finalCoinsEl = document.getElementById('final-coins');
+        const finalDistEl = document.getElementById('final-dist');
+        const bestDistEl = document.getElementById('best-dist');
+
+        // --- 3. ตั้งค่า Three.js Scene ---
+        const canvas = document.getElementById('game-canvas');
+        const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+        const scene = new THREE.Scene();
+        const SKY_COLOR = 0x87CEFA;
+        scene.background = new THREE.Color(SKY_COLOR);
+        scene.fog = new THREE.Fog(SKY_COLOR, 38, 105);
+
+        const camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.1, 140);
+        camera.position.set(0, 6.2, 10.5);
+        camera.lookAt(0, 1.5, -8);
+
+        // แสงสว่างสไตล์สดใส
+        const hemiLight = new THREE.HemisphereLight(0xFFFFFF, 0x88CC66, 0.85);
+        scene.add(hemiLight);
+
+        const dirLight = new THREE.DirectionalLight(0xFFF6E0, 0.95);
+        dirLight.position.set(18, 32, 16);
+        dirLight.castShadow = true;
+        dirLight.shadow.mapSize.width = 1024;
+        dirLight.shadow.mapSize.height = 1024;
+        dirLight.shadow.camera.near = 5;
+        dirLight.shadow.camera.far = 85;
+        const d = 22;
+        dirLight.shadow.camera.left = -d;
+        dirLight.shadow.camera.right = d;
+        dirLight.shadow.camera.top = d;
+        dirLight.shadow.camera.bottom = -d;
+        scene.add(dirLight);
+
+        // พื้นหญ้าใหญ่ด้านข้างซ้าย-ขวา
+        const groundGeo = new THREE.PlaneGeometry(180, 180);
+        const groundMat = new THREE.MeshLambertMaterial({ color: 0x62C44B });
+        const ground = new THREE.Mesh(groundGeo, groundMat);
+        ground.rotation.x = -Math.PI / 2;
+        ground.position.y = -0.15;
+        ground.receiveShadow = true;
+        scene.add(ground);
+
+        // --- 4. สร้างวัสดุ (Materials) ที่ใช้ซ้ำเพื่อประสิทธิภาพ ---
+        const matBrown1 = new THREE.MeshLambertMaterial({ color: 0xD28E58 });
+        const matBrown2 = new THREE.MeshLambertMaterial({ color: 0xB8733D });
+        const matBorderGrass = new THREE.MeshLambertMaterial({ color: 0x4EA83B });
+        const matTrunk = new THREE.MeshLambertMaterial({ color: 0x7A4B2A });
+        const matLeaf1 = new THREE.MeshLambertMaterial({ color: 0x2FA34A });
+        const matLeaf2 = new THREE.MeshLambertMaterial({ color: 0x45C157 });
+        const matCloud = new THREE.MeshLambertMaterial({ color: 0xFFFFFF, flatShading: true });
+        const matCoin = new THREE.MeshStandardMaterial({ color: 0xFFD700, metalness: 0.65, roughness: 0.25, emissive: 0xAA6600, emissiveIntensity: 0.25 });
+        const matObsBase = new THREE.MeshLambertMaterial({ color: 0x7C2D12 });
+        const matSpikeRed = new THREE.MeshLambertMaterial({ color: 0xEF4444 });
+        const matSpikeGray = new THREE.MeshLambertMaterial({ color: 0xCBD5E1 });
+
+        // --- 5. สร้างตัวละครหมาจิ้งจอก Low-Poly ---
+        function createFox() {
+            const group = new THREE.Group();
+
+            const matOrange = new THREE.MeshLambertMaterial({ color: 0xFF7B29, flatShading: true });
+            const matCream = new THREE.MeshLambertMaterial({ color: 0xFFF4E6, flatShading: true });
+            const matDark = new THREE.MeshLambertMaterial({ color: 0x2B211B, flatShading: true });
+
+            // ลำตัว
+            const body = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.8, 1.4), matOrange);
+            body.position.set(0, 0.85, 0);
+            body.castShadow = true;
+            group.add(body);
+
+            // อกสีครีม
+            const chest = new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.55, 0.4), matCream);
+            chest.position.set(0, 0.72, -0.58);
+            group.add(chest);
+
+            // หัว
+            const headGroup = new THREE.Group();
+            headGroup.position.set(0, 1.45, -0.58);
+            const head = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.85, 0.9), matOrange);
+            head.castShadow = true;
+            headGroup.add(head);
+
+            // แก้ม/ปากสีครีม
+            const snout = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.35, 0.45), matCream);
+            snout.position.set(0, -0.18, -0.58);
+            headGroup.add(snout);
+
+            // จมูกสีดำ
+            const nose = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.14, 0.14), matDark);
+            nose.position.set(0, -0.05, -0.82);
+            headGroup.add(nose);
+
+            // ตา
+            const eyeGeo = new THREE.BoxGeometry(0.14, 0.16, 0.08);
+            const leftEye = new THREE.Mesh(eyeGeo, matDark);
+            leftEye.position.set(-0.28, 0.1, -0.45);
+            const rightEye = leftEye.clone();
+            rightEye.position.x = 0.28;
+            headGroup.add(leftEye, rightEye);
+
+            // หูแหลม
+            const earGeo = new THREE.ConeGeometry(0.22, 0.52, 4);
+            const leftEar = new THREE.Mesh(earGeo, matOrange);
+            leftEar.position.set(-0.32, 0.62, 0.05);
+            leftEar.rotation.z = 0.15;
+            leftEar.rotation.y = Math.PI / 4;
+            leftEar.castShadow = true;
+
+            const rightEar = leftEar.clone();
+            rightEar.position.x = 0.32;
+            rightEar.rotation.z = -0.15;
+            headGroup.add(leftEar, rightEar);
+
+            group.add(headGroup);
+
+            // หางฟู ปลายสีขาว
+            const tailGroup = new THREE.Group();
+            tailGroup.position.set(0, 0.95, 0.65);
+            const tailBase = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.45, 0.85), matOrange);
+            tailBase.position.set(0, 0.15, 0.4);
+            tailBase.rotation.x = 0.35;
+            tailBase.castShadow = true;
+            const tailTip = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.42, 0.45), matCream);
+            tailTip.position.set(0, 0.38, 0.9);
+            tailTip.rotation.x = 0.35;
+            tailGroup.add(tailBase, tailTip);
+            group.add(tailGroup);
+
+            // ขา 4 ข้าง
+            const legGeo = new THREE.BoxGeometry(0.24, 0.55, 0.24);
+            const pawGeo = new THREE.BoxGeometry(0.25, 0.14, 0.28);
+
+            function makeLeg(x, z) {
+                const pivot = new THREE.Group();
+                pivot.position.set(x, 0.52, z);
+                const leg = new THREE.Mesh(legGeo, matOrange);
+                leg.position.y = -0.22;
+                leg.castShadow = true;
+                const paw = new THREE.Mesh(pawGeo, matDark);
+                paw.position.set(0, -0.45, -0.02);
+                pivot.add(leg, paw);
+                return pivot;
+            }
+
+            const legFL = makeLeg(-0.3, -0.45);
+            const legFR = makeLeg(0.3, -0.45);
+            const legBL = makeLeg(-0.3, 0.45);
+            const legBR = makeLeg(0.3, 0.45);
+            group.add(legFL, legFR, legBL, legBR);
+
+            return {
+                mesh: group,
+                head: headGroup,
+                tail: tailGroup,
+                legs: { fl: legFL, fr: legFR, bl: legBL, br: legBR }
+            };
+        }
+
+        const fox = createFox();
+        scene.add(fox.mesh);
+
+        // เงาวงกลมใต้เท้าตัวละคร (ชัดเจนตอนกระโดด)
+        const shadowGeo = new THREE.CircleGeometry(0.75, 16);
+        const shadowMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.28 });
+        const playerShadow = new THREE.Mesh(shadowGeo, shadowMat);
+        playerShadow.rotation.x = -Math.PI / 2;
+        playerShadow.position.y = 0.02;
+        scene.add(playerShadow);
+
+        // --- 6. ฟังก์ชันสร้างฉาก (Segments, Trees, Clouds, Coins, Obstacles) ---
+        const trackSegments = [];
+        const clouds = [];
+        const activeCoins = [];
+        const activeObstacles = [];
+        const particles = [];
+
+        function createLowPolyTree() {
+            const tree = new THREE.Group();
+            const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.34, 1.8, 6), matTrunk);
+            trunk.position.y = 0.9;
+            trunk.castShadow = true;
+            tree.add(trunk);
+
+            const foliage1 = new THREE.Mesh(new THREE.ConeGeometry(1.5, 2.5, 6), matLeaf1);
+            foliage1.position.y = 2.6;
+            foliage1.castShadow = true;
+            const foliage2 = new THREE.Mesh(new THREE.ConeGeometry(1.15, 2.0, 6), matLeaf2);
+            foliage2.position.y = 3.8;
+            foliage2.castShadow = true;
+            tree.add(foliage1, foliage2);
+
+            const scale = 0.8 + Math.random() * 0.6;
+            tree.scale.set(scale, scale, scale);
+            return tree;
+        }
+
+        function createBush() {
+            const bush = new THREE.Mesh(new THREE.DodecahedronGeometry(0.65, 0), Math.random() > 0.5 ? matLeaf1 : matLeaf2);
+            bush.scale.set(1.2, 0.75, 1.0);
+            bush.position.y = 0.35;
+            bush.castShadow = true;
+            return bush;
+        }
+
+        function createCloud() {
+            const group = new THREE.Group();
+            const puffs = 3 + Math.floor(Math.random() * 2);
+            for (let i = 0; i < puffs; i++) {
+                const puff = new THREE.Mesh(new THREE.DodecahedronGeometry(1.2 + Math.random() * 0.8, 0), matCloud);
+                puff.position.set((i - 1) * 1.4, Math.random() * 0.6, Math.random() * 0.5);
+                puff.scale.set(1.2, 0.75, 0.9);
+                group.add(puff);
+            }
+            return group;
+        }
+
+        function createTrackSegment(index) {
+            const group = new THREE.Group();
+
+            // พื้นลายตาราง 3 เลนสลับสี
+            for (let l = 0; l < 3; l++) {
+                const isAlt = (index + l) % 2 === 0;
+                const tile = new THREE.Mesh(
+                    new THREE.BoxGeometry(LANE_WIDTH, 0.3, SEGMENT_LENGTH),
+                    isAlt ? matBrown1 : matBrown2
+                );
+                tile.position.set(LANES[l], -0.15, 0);
+                tile.receiveShadow = true;
+                group.add(tile);
+            }
+
+            // ขอบทางสีเขียว
+            const borderGeo = new THREE.BoxGeometry(0.6, 0.42, SEGMENT_LENGTH);
+            const leftBorder = new THREE.Mesh(borderGeo, matBorderGrass);
+            leftBorder.position.set(-TRACK_WIDTH / 2 + 0.3, -0.09, 0);
+            const rightBorder = leftBorder.clone();
+            rightBorder.position.x = TRACK_WIDTH / 2 - 0.3;
+            group.add(leftBorder, rightBorder);
+
+            // สภาพแวดล้อมสองข้างทาง (ต้นไม้ / พุ่มไม้)
+            if (Math.random() > 0.35) {
+                const treeL = createLowPolyTree();
+                treeL.position.set(-TRACK_WIDTH / 2 - 2.2 - Math.random() * 4.5, 0, (Math.random() - 0.5) * 2);
+                group.add(treeL);
+            } else if (Math.random() > 0.4) {
+                const bushL = createBush();
+                bushL.position.set(-TRACK_WIDTH / 2 - 1.4 - Math.random() * 1.8, 0, (Math.random() - 0.5) * 2);
+                group.add(bushL);
+            }
+
+            if (Math.random() > 0.35) {
+                const treeR = createLowPolyTree();
+                treeR.position.set(TRACK_WIDTH / 2 + 2.2 + Math.random() * 4.5, 0, (Math.random() - 0.5) * 2);
+                group.add(treeR);
+            } else if (Math.random() > 0.4) {
+                const bushR = createBush();
+                bushR.position.set(TRACK_WIDTH / 2 + 1.4 + Math.random() * 1.8, 0, (Math.random() - 0.5) * 2);
+                group.add(bushR);
+            }
+
+            return group;
+        }
+
+        function createObstacleMesh() {
+            const group = new THREE.Group();
+            // แท่นไม้/หินด้านล่าง
+            const base = new THREE.Mesh(new THREE.BoxGeometry(LANE_WIDTH - 0.45, 0.55, 1.0), matObsBase);
+            base.position.y = 0.275;
+            base.castShadow = true;
+            group.add(base);
+
+            // หนามแหลมสีแดงสลับเทา
+            const spikeGeo = new THREE.ConeGeometry(0.28, 1.0, 5);
+            for (let i = -1; i <= 1; i++) {
+                const spike = new THREE.Mesh(spikeGeo, i === 0 ? matSpikeRed : matSpikeGray);
+                spike.position.set(i * 0.65, 0.95, 0);
+                spike.castShadow = true;
+                group.add(spike);
+            }
+            return group;
+        }
+
+        function createCoinMesh() {
+            const coin = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 0.14, 14), matCoin);
+            coin.rotation.x = Math.PI / 2;
+            coin.castShadow = true;
+            return coin;
+        }
+
+        // สร้างเอฟเฟกต์กระจายตอนเก็บเหรียญ
+        function spawnCoinParticles(pos) {
+            const geo = new THREE.BoxGeometry(0.18, 0.18, 0.18);
+            const mat = new THREE.MeshBasicMaterial({ color: 0xFFE033 });
+            for (let i = 0; i < 6; i++) {
+                const p = new THREE.Mesh(geo, mat);
+                p.position.copy(pos);
+                p.userData = {
+                    vel: new THREE.Vector3(
+                        (Math.random() - 0.5) * 7,
+                        2.5 + Math.random() * 4.5,
+                        (Math.random() - 0.5) * 5
+                    ),
+                    life: 0.4
+                };
+                scene.add(p);
+                particles.push(p);
+            }
+        }
+
+        // สร้างก้อนเมฆ
+        for (let i = 0; i < 10; i++) {
+            const c = createCloud();
+            c.position.set((Math.random() - 0.5) * 60, 14 + Math.random() * 9, -Math.random() * 90);
+            scene.add(c);
+            clouds.push(c);
+        }
+
+        // สร้างพื้นทางวิ่งเริ่มต้น
+        for (let i = 0; i < VISIBLE_SEGMENTS; i++) {
+            const seg = createTrackSegment(i);
+            seg.position.z = 8 - i * SEGMENT_LENGTH;
+            scene.add(seg);
+            trackSegments.push(seg);
+        }
+
+        let spawnCooldown = 0;
+        let lastObstacleLane = -1;
+
+        function spawnRow(zPos) {
+            // สุ่มว่าจะวางสิ่งกีดขวางกี่อัน (1 หรือ 2 อัน เพื่อให้ยังมีทางผ่านเสมอ)
+            const laneIndices = [0, 1, 2];
+            const obstacleCount = (distance > 120 && Math.random() < 0.35) ? 2 : 1;
+            const blockedLanes = [];
+
+            for (let i = 0; i < obstacleCount; i++) {
+                const pickIdx = Math.floor(Math.random() * laneIndices.length);
+                const lane = laneIndices.splice(pickIdx, 1)[0];
+                blockedLanes.push(lane);
+
+                const obs = createObstacleMesh();
+                obs.position.set(LANES[lane], 0, zPos);
+                scene.add(obs);
+                activeObstacles.push({ mesh: obs, lane, z: zPos, hit: false });
+            }
+
+            // วางเหรียญทองในเลนที่ว่าง
+            if (laneIndices.length > 0 && Math.random() < 0.75) {
+                const coinLane = laneIndices[Math.floor(Math.random() * laneIndices.length)];
+                const count = 1 + Math.floor(Math.random() * 3);
+                for (let c = 0; c < count; c++) {
+                    const coin = createCoinMesh();
+                    coin.position.set(LANES[coinLane], 1.15, zPos - c * 2.1);
+                    scene.add(coin);
+                    activeCoins.push({ mesh: coin, lane: coinLane, z: zPos - c * 2.1, collected: false });
+                }
+            }
+        }
+
+        function clearDynamicObjects() {
+            activeObstacles.forEach(o => scene.remove(o.mesh));
+            activeObstacles.length = 0;
+            activeCoins.forEach(c => scene.remove(c.mesh));
+            activeCoins.length = 0;
+            particles.forEach(p => scene.remove(p));
+            particles.length = 0;
+        }
+
+        // --- 7. ระบบควบคุม (Keyboard & Touch Swipe) ---
+        function moveLeft() {
+            if (state !== GAME_STATE.PLAYING) return;
+            if (currentLane > 0) {
+                currentLane--;
+                targetX = LANES[currentLane];
+                sfxLane();
+            }
+        }
+
+        function moveRight() {
+            if (state !== GAME_STATE.PLAYING) return;
+            if (currentLane < 2) {
+                currentLane++;
+                targetX = LANES[currentLane];
+                sfxLane();
+            }
+        }
+
+        function jump() {
+            if (state !== GAME_STATE.PLAYING) return;
+            if (isGrounded) {
+                velocityY = JUMP_FORCE;
+                isGrounded = false;
+                sfxJump();
+            }
+        }
+
+        window.addEventListener('keydown', (e) => {
+            if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'Space'].includes(e.code)) {
+                e.preventDefault();
+            }
+            if (state === GAME_STATE.MENU && (e.code === 'Space' || e.code === 'Enter')) {
+                startGame();
+                return;
+            }
+            if (state === GAME_STATE.GAMEOVER && (e.code === 'Space' || e.code === 'Enter')) {
+                startGame();
+                return;
+            }
+            if (e.code === 'ArrowLeft' || e.code === 'KeyA') moveLeft();
+            if (e.code === 'ArrowRight' || e.code === 'KeyD') moveRight();
+            if (e.code === 'ArrowUp' || e.code === 'KeyW' || e.code === 'Space') jump();
+        });
+
+        // Touch Swipe Support
+        let touchStartX = 0;
+        let touchStartY = 0;
+        const SWIPE_THRESHOLD = 30;
+
+        window.addEventListener('touchstart', (e) => {
+            if (e.touches.length > 0) {
+                touchStartX = e.touches[0].clientX;
+                touchStartY = e.touches[0].clientY;
+            }
+        }, { passive: true });
+
+        window.addEventListener('touchend', (e) => {
+            if (state !== GAME_STATE.PLAYING || e.changedTouches.length === 0) return;
+            const dx = e.changedTouches[0].clientX - touchStartX;
+            const dy = e.changedTouches[0].clientY - touchStartY;
+
+            if (Math.abs(dx) > Math.abs(dy)) {
+                if (dx > SWIPE_THRESHOLD) moveRight();
+                else if (dx < -SWIPE_THRESHOLD) moveLeft();
+            } else {
+                if (dy < -SWIPE_THRESHOLD) jump();
+            }
+        }, { passive: true });
+
+        // --- 8. การจัดการสถานะเกม ---
+        function startGame() {
+            initAudio();
+            clearDynamicObjects();
+
+            state = GAME_STATE.PLAYING;
+            speed = BASE_SPEED;
+            distance = 0;
+            coins = 0;
+            currentLane = 1;
+            targetX = 0;
+            playerY = 0;
+            velocityY = 0;
+            isGrounded = true;
+            spawnCooldown = 0.8;
+
+            fox.mesh.position.set(0, 0, 0);
+            fox.mesh.rotation.set(0, 0, 0);
+
+            coinCountEl.textContent = '0';
+            distCountEl.textContent = '0';
+
+            startScreenEl.classList.add('hidden');
+            gameOverScreenEl.classList.add('hidden');
+            hudEl.style.display = 'flex';
+        }
+
+        function triggerGameOver() {
+            state = GAME_STATE.GAMEOVER;
+            sfxCrash();
+
+            const finalDist = Math.floor(distance);
+            if (finalDist > bestDist) {
+                bestDist = finalDist;
+                localStorage.setItem('foxDashBestDist', bestDist.toString());
+            }
+
+            finalCoinsEl.textContent = coins;
+            finalDistEl.textContent = finalDist;
+            bestDistEl.textContent = bestDist;
+
+            hudEl.style.display = 'none';
+            gameOverScreenEl.classList.remove('hidden');
+        }
+
+        document.getElementById('play-btn').addEventListener('click', startGame);
+        document.getElementById('retry-btn').addEventListener('click', startGame);
+
+        // --- 9. Responsive Resize ---
+        function onResize() {
+            const w = window.innerWidth;
+            const h = window.innerHeight;
+            camera.aspect = w / h;
+            camera.updateProjectionMatrix();
+            renderer.setSize(w, h);
+        }
+        window.addEventListener('resize', onResize);
+        onResize();
+
+        // --- 10. Game Loop ---
+        let lastTime = performance.now();
+
+        function animate(now) {
+            requestAnimationFrame(animate);
+            const dt = Math.min((now - lastTime) / 1000, 0.05);
+            lastTime = now;
+
+            // เคลื่อนเมฆตลอดเวลาให้ฉากมีชีวิตชีวา
+            const bgMove = (state === GAME_STATE.PLAYING) ? speed * 0.2 : 1.5;
+            clouds.forEach(c => {
+                c.position.z += bgMove * dt;
+                if (c.position.z > 20) {
+                    c.position.z = -90 - Math.random() * 20;
+                    c.position.x = (Math.random() - 0.5) * 60;
+                }
+            });
+
+            if (state === GAME_STATE.MENU) {
+                // หมาจิ้งจอกยืนดุ๊กดิ๊กน่ารักตอนหน้าเมนู
+                runAnimTime += dt * 4;
+                fox.tail.rotation.y = Math.sin(runAnimTime) * 0.35;
+                fox.head.rotation.z = Math.sin(runAnimTime * 0.5) * 0.06;
+                fox.mesh.position.y = Math.abs(Math.sin(runAnimTime * 0.5)) * 0.08;
+                renderer.render(scene, camera);
+                return;
+            }
+
+            if (state === GAME_STATE.PLAYING) {
+                // เพิ่มความเร็วเรื่อยๆ ตามระยะทาง
+                speed = Math.min(MAX_SPEED, BASE_SPEED + distance * 0.032);
+                const moveZ = speed * dt;
+                distance += moveZ * 0.45;
+                distCountEl.textContent = Math.floor(distance);
+
+                // สลับเลนแบบ Smooth Lerp
+                fox.mesh.position.x += (targetX - fox.mesh.position.x) * Math.min(1, dt * 14);
+                const leanAngle = (fox.mesh.position.x - targetX) * 0.14;
+                fox.mesh.rotation.z = leanAngle;
+
+                // ฟิสิกส์การกระโดด
+                if (!isGrounded) {
+                    velocityY += GRAVITY * dt;
+                    playerY += velocityY * dt;
+                    if (playerY <= 0) {
+                        playerY = 0;
+                        velocityY = 0;
+                        isGrounded = true;
+                    }
+                }
+                fox.mesh.position.y = playerY;
+
+                // อัปเดตเงาใต้เท้า
+                playerShadow.position.x = fox.mesh.position.x;
+                const shadowScale = Math.max(0.35, 1 - playerY * 0.18);
+                playerShadow.scale.set(shadowScale, shadowScale, 1);
+
+                // อนิเมชั่นวิ่ง / กระโดด
+                runAnimTime += dt * (speed * 0.72);
+                if (isGrounded) {
+                    const swing = Math.sin(runAnimTime) * 0.75;
+                    fox.legs.fl.rotation.x = swing;
+                    fox.legs.br.rotation.x = swing;
+                    fox.legs.fr.rotation.x = -swing;
+                    fox.legs.bl.rotation.x = -swing;
+                    fox.mesh.position.y += Math.abs(Math.sin(runAnimTime)) * 0.12;
+                    fox.mesh.rotation.x = 0.04;
+                    fox.tail.rotation.y = Math.sin(runAnimTime * 0.8) * 0.3;
+                } else {
+                    fox.legs.fl.rotation.x = -0.6;
+                    fox.legs.fr.rotation.x = -0.6;
+                    fox.legs.bl.rotation.x = 0.6;
+                    fox.legs.br.rotation.x = 0.6;
+                    fox.mesh.rotation.x = THREE.MathUtils.clamp(velocityY * -0.02, -0.25, 0.25);
+                }
+
+                // รีไซเคิลพื้นทางวิ่ง (Infinite Generation)
+                let minZ = 0;
+                for (let i = 0; i < trackSegments.length; i++) {
+                    trackSegments[i].position.z += moveZ;
+                    if (trackSegments[i].position.z < minZ) minZ = trackSegments[i].position.z;
+                }
+                for (let i = 0; i < trackSegments.length; i++) {
+                    if (trackSegments[i].position.z > 14) {
+                        trackSegments[i].position.z = minZ - SEGMENT_LENGTH;
+                        minZ = trackSegments[i].position.z;
+                    }
+                }
+
+                // สปอนสิ่งกีดขวางและเหรียญ
+                spawnCooldown -= dt;
+                if (spawnCooldown <= 0) {
+                    spawnRow(-95);
+                    spawnCooldown = Math.max(0.55, 1.35 - (speed - BASE_SPEED) * 0.028);
+                }
+
+                // อัปเดตและตรวจชนสิ่งกีดขวาง
+                for (let i = activeObstacles.length - 1; i >= 0; i--) {
+                    const obs = activeObstacles[i];
+                    obs.z += moveZ;
+                    obs.mesh.position.z = obs.z;
+
+                    // ตรวจการชน (AABB แบบกระชับเพื่อความยุติธรรม)
+                    if (Math.abs(obs.z) < 0.78 && Math.abs(fox.mesh.position.x - obs.mesh.position.x) < 0.92 && playerY < 1.15) {
+                        triggerGameOver();
+                        break;
+                    }
+
+                    if (obs.z > 14) {
+                        scene.remove(obs.mesh);
+                        activeObstacles.splice(i, 1);
+                    }
+                }
+
+                // อัปเดตและตรวจเก็บเหรียญ
+                for (let i = activeCoins.length - 1; i >= 0; i--) {
+                    const c = activeCoins[i];
+                    c.z += moveZ;
+                    c.mesh.position.z = c.z;
+                    c.mesh.rotation.z += dt * 4.5;
+
+                    if (!c.collected && Math.abs(c.z) < 1.15 && Math.abs(fox.mesh.position.x - c.mesh.position.x) < 1.1 && Math.abs(playerY + 0.8 - c.mesh.position.y) < 1.25) {
+                        c.collected = true;
+                        coins++;
+                        coinCountEl.textContent = coins;
+                        sfxCoin();
+                        spawnCoinParticles(c.mesh.position);
+                        scene.remove(c.mesh);
+                        activeCoins.splice(i, 1);
+                        continue;
+                    }
+
+                    if (c.z > 14) {
+                        scene.remove(c.mesh);
+                        activeCoins.splice(i, 1);
+                    }
+                }
+
+                // อัปเดต particles
+                for (let i = particles.length - 1; i >= 0; i--) {
+                    const p = particles[i];
+                    p.userData.life -= dt;
+                    p.userData.vel.y -= 18 * dt;
+                    p.position.addScaledVector(p.userData.vel, dt);
+                    p.scale.setScalar(Math.max(0.01, p.userData.life * 2.5));
+                    if (p.userData.life <= 0) {
+                        scene.remove(p);
+                        particles.splice(i, 1);
+                    }
+                }
+            }
+
+            renderer.render(scene, camera);
+        }
+
+        window.onload = function() {
+            animate(performance.now());
+        };
+    </script>
+</body>
+</html>
